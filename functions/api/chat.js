@@ -522,7 +522,7 @@ model: 要拼啊 輸了頂多被笑 不報是直接沒戲`;
         contents: cleanContents,
         generationConfig: {
           temperature: 1.0,
-          maxOutputTokens: 120,
+          maxOutputTokens: 260,
         },
       }),
     });
