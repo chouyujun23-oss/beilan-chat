@@ -210,11 +210,12 @@
     <header>
       <div class="title-wrap">
         <div class="title"><span class="dot"></span> 北爛損友</div>
-        <div class="subtitle">親友封測版・免填 Key 直接開聊</div>
+        <div class="subtitle">親友封測版・已開啟長期記憶</div>
       </div>
       <div class="header-actions">
         <button class="btn-sm" id="exportBtn" title="匯出對話紀錄">匯出紀錄</button>
-        <button class="btn-sm" id="clearBtn" title="清空重來">清空</button>
+        <button class="btn-sm" id="clearBtn" title="清空目前畫面">清空</button>
+        <button class="btn-sm" id="resetMemBtn" title="忘掉過去記住的偏好與糾正">重設記憶</button>
       </div>
     </header>
 
@@ -245,11 +246,19 @@
       damaozi: "memes/damaozi.jpg",
     };
 
+    // 產生並永久保存在瀏覽器的專屬 userId，讓 KV 能跨次記住你的偏好與糾正
+    let userId = localStorage.getItem("beilan_user_id");
+    if (!userId) {
+      userId = "u_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem("beilan_user_id", userId);
+    }
+
     const chatBox = document.getElementById("chatBox");
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
     const exportBtn = document.getElementById("exportBtn");
     const clearBtn = document.getElementById("clearBtn");
+    const resetMemBtn = document.getElementById("resetMemBtn");
     const replyBanner = document.getElementById("replyBanner");
     const replyBannerText = document.getElementById("replyBannerText");
     const cancelReplyBtn = document.getElementById("cancelReplyBtn");
@@ -338,10 +347,10 @@
       }
     }
 
-    function initWelcome() {
+    function initWelcome(customMsg) {
       chatBox.innerHTML = "";
       history = [];
-      appendMessage("model", "幹嘛 突然找我 是不是又想偷懶", "", true);
+      appendMessage("model", customMsg || "幹嘛 突然找我 是不是又想偷懶", "", true);
     }
 
     async function sendMessage(overrideText) {
@@ -353,7 +362,6 @@
       const payloadText = currentQuote ? `（回覆「${currentQuote}」）\n${content}` : content;
 
       appendMessage("user", content, currentQuote, false);
-      // 修正 history 最後一則送給 API 的內容帶上引述脈絡
       history[history.length - 1].parts[0].text = payloadText;
 
       msgInput.value = "";
@@ -364,7 +372,6 @@
       isSending = true;
       sendBtn.disabled = true;
 
-      // 顯示輸入中氣泡
       const typingRow = document.createElement("div");
       typingRow.className = "msg-row model";
       typingRow.innerHTML = `<div class="bubble" style="color:#7a726b;">正在打字...</div>`;
@@ -376,6 +383,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            userId,
             contents: history.slice(-8).map((h) => ({
               role: h.role,
               parts: h.parts,
@@ -423,8 +431,25 @@
       replyBanner.classList.remove("active");
     });
 
+    // 清空目前畫面（但保留 KV 裡的長期記憶）
     clearBtn.addEventListener("click", () => {
-      if (confirm("確定要清空目前對話？")) initWelcome();
+      if (confirm("確定要清空目前畫面？（過去記住的偏好會保留）")) initWelcome();
+    });
+
+    // 重設記憶（同步清空 KV 資料庫裡的糾正與偏好）
+    resetMemBtn.addEventListener("click", async () => {
+      if (!confirm("確定要忘掉所有過去記住的偏好與糾正，全部歸零重練？")) return;
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, resetMemory: true }),
+        });
+        const data = await res.json();
+        initWelcome(data.reply || "好啦 記憶清乾淨了 重新開始");
+      } catch (_) {
+        alert("重設記憶時網路出錯，再試一次看看");
+      }
     });
 
     exportBtn.addEventListener("click", () => {
