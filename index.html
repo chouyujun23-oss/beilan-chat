@@ -1,3 +1,758 @@
+新對話
+媒體庫
+已排定
+自訂
+
+顯示更多
+生活顧問
+財務顧問
+日本旅遊互動記帳本
+升級AI槓桿
+會計現金流量
+財經皓角直播每日摘要排程
+財經國際頭條摘要
+經濟學 3b 完整推導過程
+高會第六章重點
+用量重設與功能指南
+Playtest 專案財務規劃
+推播信息
+期末考準備攻略
+花旗投行實習履歷修改建議
+會計作業解析驗算
+試算表生成卡頓原因
+Google Sheet 生成卡頓原因與解法
+AI 創業財務模型審計與修正
+Airline Upgrade Strategy
+Baseten 平台與財務查詢
+Auditing Attributes Sampling
+和 Gemini 的對話
+新的js指引來了
+
+已經把這份 精簡版 v7 提示包與 cloudflare_memory_addon.js 記憶外掛規則整合成新的 chat.js 了，下載後把檔名改回 chat.js，直接覆蓋上傳到 GitHub 的 functions/api/chat.js 即可（Cloudflare Pages 會自動重新部署）。   
+README.md
++ 4
+
+Generated file: chat_v7.js
+
+「JS」圖示
+chat_v7
+ JS 
+這次整合了哪些新東西？
+v7 回話節奏與敷衍詞規則：大多一句講完、偶爾兩句，不要每次都兩句；敷衍頻率約一成，敷衍時只回一個敷衍詞本身（嘿嘿、欸抖、確實、完全法科、恩恩、真假、有料、666、蛤），不加其他字；其餘約兩成回覆適時帶語助詞，並保留 v4 的防嗆人、被說兇立刻收軟、扣帽子 60% 出圖規則。   
+README.md
++ 3
+
+照 v7 外掛規格做的輕量記憶邏輯（不額外呼叫模型）：
+
+綁定名稱優先讀 env.MEMORY（同時相容你之前綁的 env.MEMORY_KV，兩邊都能吃）。
+
+只在訊息包含 記住／以後／不要再／別再 時才存進 KV（最多 20 條、每條最多 80 字，舊的自動擠掉），不會把每次聊天都多跑一次模型萃取。
+
+使用者打「忘記全部」或按前端「重設記憶」按鈕時，會直接清空該 userId 的 KV 記憶。
+
+
+cloudflare_memory_addon.js
+接下來怎麼做？
+確認 KV 綁定名稱：你之前在 Pages 綁定的是 MEMORY_KV，現在程式會先找 env.MEMORY、找不到再用 env.MEMORY_KV；如果你想完全跟這份外掛一致，也可以在 Cloudflare Pages 的 Bindings 把變數名改叫 MEMORY（或直接留著 MEMORY_KV 也能動）。   
+chat_kv.js
++ 1
+
+上傳新的 chat.js：把剛剛下載的 chat_v7.js 改名為 chat.js 覆蓋到 functions/api/chat.js，等 Cloudflare Pages 部署完成。   
+README.md
++ 1
+
+前端 index.html 不用再大改：你上一輪已經有 userId 跟「重設記憶」按鈕了；如果之後打「忘記全部」，後端也會直接清掉記憶。   
+cloudflare_memory_addon.js
+
+部署好後，你可以先測看看「講一串廢話它有沒有偶爾只回一個敷衍詞」、「打『以後不要再叫我同志』再重整網頁它記不記得」，有哪裡手感不對再隨時調整。   
+README.md
++ 2
+
+幫我把簡單回答的頻率提高到2成
+
+已經幫你把「簡單回答／敷衍」的頻率拉高到 約兩成（20%） 並包進新的 JS 檔裡了。下載後把檔名改回 chat.js，直接覆蓋上傳到 GitHub 的 functions/api/chat.js 即可（Cloudflare Pages 會自動重新部署）。   
+system_instruction.txt
++ 2
+
+Generated file: chat_v7_20pct.js
+
+「JS」圖示
+chat_v7_20pct
+ JS 
+這次調整了什麼？
+規則與範例同步提高到約兩成：把原本約一成的敷衍頻率調整為「簡單回答／敷衍大約兩成左右」，遇到輕描淡寫、隨口一問或敷衍時，直接只回一個短詞／敷衍詞本身（嘿嘿、欸抖、確實、完全法科、恩恩、真假、有料、666、蛤），不加其他字。   
+system_instruction.txt
++ 2
+
+Few-shot 範例補齊：範例裡增加了一組單詞簡單回答示範，讓模型在日常聊天時更容易抓到「約五句裡有一句只回一個詞」的節奏，其餘時候仍維持一句或兩句混著講、不每次都兩句。   
+system_instruction.txt
++ 2
+
+保留原有記憶與防呆邏輯：KV 記憶規則（記住／以後／不要再／別再、忘記全部、重設記憶）、防嗆人、被說兇收軟與扣帽子 60% 出圖都照舊保留。   
+system_instruction.txt
++ 2
+
+你可以部署後實際聊個 10～15 句看看，如果覺得「只回一個詞」的比例還是太少或太多，再跟我說，我幫你微調範例權重。
+
+我可以看到使用者紀錄會很花錢嗎
+
+完全不會花錢，而且在現有架構下，要看「記憶紀錄」很簡單，但要看「完整聊天內容」則需要先稍微改一點存法。
+
+分開看你說的「使用者紀錄」是指哪一種：
+
+1. 看「使用者存進 KV 的糾正／偏好記憶」：0 元，直接就能看
+目前 chat.js 已經把每位使用者的記憶存進 KV（Key 是 mem:${userId}）：   
+cloudflare_memory_addon.js
++ 1
+
+怎麼看：直接進 Cloudflare 後台打開你的 KV Namespace 
+→
+→ 點進對應的 mem:... Key 就能看到內容（純文字陣列，每條最多 80 字、最多 20 條）。   
+cloudflare_memory_addon.js
++ 2
+
+花費：KV 的讀取、寫入與儲存都在 Cloudflare 免費額度內，親友封測或自己調教完全不用付費。   
+cloudflare_memory_addon.js
++ 1
+
+2. 看「每次聊天的完整對話紀錄」：目前沒存後端，若要存也幾乎不會花錢
+目前完整對話是放在前端瀏覽器記憶體裡（所以畫面才有「匯出紀錄」按鈕），chat.js 並沒有把每句聊天內容存進資料庫。如果你想知道大家都在聊什麼、哪裡出包：   
+cloudflare_memory_addon.js
++ 1
+
+最省事、0 成本的做法：在 chat.js 裡加一行 console.log(...)，在 Cloudflare Pages 的 Functions / Real-time logs 就能即時偷看（只看當下串流，不佔儲存空間）。
+
+想留存事後慢慢翻：可以另外寫一支輕量紀錄存進 KV 或 D1（例如每個 userId 存最近 30～50 則對話），以親友封測的量來說，KV 讀寫與儲存用量也遠低於免費額度上限，不會因此花到錢。
+
+3. 唯一要注意的成本點：Gemini API 呼叫次數
+真正會算錢或撞額度的是呼叫 Gemini 生成回覆那一下，跟「你去後台看紀錄」無關；而且目前記憶更新是用純規則判斷（含 記住／以後／不要再／別再 才存），沒有額外多叫一次模型來幫你整理摘要，已經幫你省掉一半的 API 呼叫了。   
+cloudflare_memory_addon.js
++ 2
+
+你想先看怎麼在後台翻 KV 記憶，還是想順便加一個「把最近對話也存一份方便你檢討」的功能？
+
+
+我要怎麼看
+
+要看存進 KV 的記憶，直接到 Cloudflare 後台翻開你的 KV Namespace 就能看到了：   
+cloudflare_memory_addon.js
+
+打開左側選單的 Storage & databases，點進 Workers KV   
+image_4a1a4b.png
+
+點開你建立的 Namespace（例如 BEILAN_MEMORY）   
+few_shot_examples.txt
++ 1
+
+在 Key 列表裡找到開頭是 mem: 的項目（格式為 mem:<userId>）   
+cloudflare_memory_addon.js
++ 1
+
+點進該筆 Key，就能看到存進去的文字內容（在 chat.js 裡只要訊息含 記住、以後、不要再、別再 就會寫入，最多 20 條、每條 80 字；打「忘記全部」或按重設記憶則會刪除）   
+cloudflare_memory_addon.js
++ 2
+
+小撇步：怎麼知道哪一筆是「你自己的」？
+如果列表裡有好幾組 mem:... 看不出哪個是自己，可以在聊天室網頁按 F12（或右鍵「檢查」）打開開發者工具 
+→
+→ Application / 應用程式 
+→
+→ Local Storage 
+→
+→ 選你的網站網址，找到 beilan_user_id 的值，前面加上 mem: 就是你自己的那把 Key。   
+README.md
++ 2
+
+另外要注意：KV 屬於分散式儲存，剛寫入或剛清空後，後台列表或節點同步有時會慢個幾秒鐘才刷出來。你目前在 KV 裡有看到對應的 mem: Key 嗎？
+
+哪裡
+
+在畫面上方分頁列，點 KV Pairs（就在 Metrics 右邊、Settings 左邊）。   
+image_4bec7f.png
+
+不過從你這張截圖可以看到兩個線索：
+
+目前裡面還是空的：KV count 顯示 0、Storage 是 0 B、Writes 也都是 0。   
+image_4bec7f.png
+
+原因通常是這兩個之一：
+
+新版 chat.js 還沒上傳／部署完成，或是前面測試時還沒送出包含 記住、以後、不要再、別再 的句子。   
+gemini_api_example.py
++ 1
+
+Pages 專案的綁定名稱如果綁成 MEMORY_KV 或 MEMORY，確認跟程式裡讀的名稱有對上（目前新版 chat.js 兩個名字都會找，所以只要有綁定並完成部署，只要觸發關鍵字就會寫進去）。   
+gemini_api_example.py
++ 1
+
+你可以先點 KV Pairs 進去瞧瞧；如果裡面空空的，就去聊天室傳一句像「以後不要再叫我同志」測試看看，等一下再切回 KV Pairs 重新整理，就會看到 mem:... 的項目冒出來了。   
+few_shot_examples.txt
++ 3
+
+所以這樣才有，我想看到目前使用者都是怎麼他講話的怎麼做到
+
+要做到「看到目前使用者都是怎麼跟它講話的」（也就是留存聊天對話紀錄供你檢視），目前 chat.js 只有存「糾正／交代事項（含 記住／以後／不要再／別再）」，還沒有把每次聊天的使用者發言（甚至 Bot 回覆）存起來。   
+few_shot_examples.txt
++ 2
+
+你可以用你剛剛綁好的 KV（MEMORY 或 MEMORY_KV）多存一份「每位使用者最近的對話紀錄」，做法很輕量、幾乎不花錢：   
+few_shot_examples.txt
++ 1
+
+1. 怎麼存最省事又不會爆？
+另外用一組 Key 存對話：例如 logs:${userId}（跟存記憶的 mem:${userId} 分開，避免互相干擾）。   
+few_shot_examples.txt
++ 1
+
+只留最近 N 則（例如最近 40～50 則）：每次收到使用者訊息跟送出回覆後，把這組 user 發言（和時間、可選帶 model 回覆）append 進去，超過就 slice(-40) 裁掉舊的，這樣容量永遠固定在幾 KB，不會無限膨脹。
+
+去 KV 後台看：進到 BEILAN_MEMORY 
+→
+→ KV Pairs，點開 logs:... 就能直接看到那個使用者最近都講了什麼話。   
+few_shot_examples.txt
++ 2
+
+2. 怎麼接進 chat.js？
+在 chat.js 裡加一個 appendChatLog(...) 函式：
+
+在拿到合法的 lastUserText 後，先讀 logs:${userId} 陣列。
+
+推入一筆 { time: new Date().toISOString(), user: lastUserText }（也可以等 finalReply 出來後一起記上 bot: finalReply，這樣你看檢討時連當下它怎麼回的都能對照）。
+
+裁切保留最近 40 筆後 await kv.put("logs:" + userId, JSON.stringify(logs))。
+
+3. 注意隱私與親友封測感受
+如果只是你自己在調教、或跟熟識親友封測，留存對話方便抓 bug 很實用；但若之後要給更多人玩，最好在網頁或說明裡提一句「測試期間會保留近期對話紀錄供調教優化」，也別讓使用者在裡面貼密碼或個資。
+
+你要我直接幫你把這段 logs:${userId} 對話紀錄功能加進現在這份 chat.js 嗎？如果加進去，你可以順便決定要「只存使用者講的話」還是「使用者＋機器人回覆都存」。
+
+都要存
+
+已經幫你把「使用者發言＋機器人回覆」的紀錄功能加進新版 JS 檔了，下載後把檔名改回 chat.js，直接覆蓋上傳到 GitHub 的 functions/api/chat.js 即可（Cloudflare Pages 會自動重新部署）。
+
+「JS」圖示
+chat_with_logs
+ JS 
+這次新增的紀錄規則
+雙軌分開存，互不干擾：
+
+mem:<userId>：繼續只存使用者明確交代的糾正／偏好（含 記住／以後／不要再／別再，最多 20 條）。
+
+logs:<userId>：每次對話自動在背景寫入一筆 { time, user, bot }（台灣時間、使用者說了什麼、機器人怎麼回），每位使用者保留最近 50 輪，不影響聊天回覆速度。
+
+按「重設記憶」也不會洗掉你的觀察紀錄：使用者點「重設記憶」或打「忘記全部」時，只會清空 mem:<userId>，logs:<userId> 會留著方便你事後檢討哪裡聊歪。
+
+怎麼去看紀錄：部署完成並開始聊天後，進 Cloudflare 後台 
+→
+→ Storage & databases 
+→
+→ Workers KV 
+→
+→ 點開 BEILAN_MEMORY 
+→
+→ 切到 KV Pairs 分頁，點開 logs:... 就能看到完整對話內容。
+
+我要怎麼看這個list
+
+畫面上寫的 Lists: 10 是 Cloudflare 的「用量計數器」（統計你這個月列出了幾次 Key 清單，每打開或重整一次 KV Pairs 頁面就會 +1），並不是裡面有 10 筆資料；旁邊的 KV count: 0 和 Writes: 0 代表目前這個資料庫裡還沒有任何資料寫進去。   
+image_56b2e5.png
+
+1. 去哪裡看實際存進去的資料列表？
+把網頁往上滑到最頂端（在 KV > BEILAN_MEMORY 標題正下方），點選中間的分頁標籤 KV Pairs（目前你停在左邊的 Metrics 統計分頁）。   
+image_4bec7f.png
++ 1
+
+切過去後，下面會列出所有的 Key（像 logs:u_xxxx 或 mem:u_xxxx），點進任何一筆就可以直接看到裡面存的 JSON 內容。   
+chat_with_logs.js
+
+2. 為什麼現在 Writes 和 KV count 還是 0？
+因為目前後端還沒有成功把資料寫進 KV，通常只要檢查這兩件事就會通了：
+
+新版 chat_with_logs.js 是否已覆蓋上傳並部署完成：確認你已經把剛才那份加了 appendChatLog 的檔案改名為 chat.js 覆蓋到 GitHub 的 functions/api/chat.js，且 Cloudflare Pages 最新一筆 Deployment 已顯示綠燈完成。
+
+去聊天室隨便傳一句話觸發寫入：部署完成後，打開網頁傳一則新訊息；因為新版程式是用 context.waitUntil(...) 在背景寫入，傳完等個 2～3 秒再回到 KV Pairs 按重新整理，KV count 就會變成 1，列表裡也會出現 logs:... 了。
+
+
+chat_with_logs.js
+如果部署完成、也傳過訊息後，切到 KV Pairs 還是空的，把你 Cloudflare Pages 的 Settings 
+→
+→ Bindings 截圖給我看，我幫你對一下變數名稱。
+
+
+幫我一開始加上第二句(如果覺得我太兇就提醒我) 還有第一句改成怎
+
+開場白是在前端 index.html 的 initWelcome() 裡面（chat.js 只負責後端回覆，開場白是網頁一打開自己跳出來的），所以這部分要改 index.html！
+
+在你的 index.html 裡找到這一段：
+
+JavaScript
+    function initWelcome(customMsg) {
+      chatBox.innerHTML = "";
+      history = [];
+      appendMessage("model", customMsg || "幹嘛 突然找我 是不是又想偷懶", "", true);
+    }
+把它改成這樣（第一句改掉，並加上第二句提示，而且設成 isWelcome = true 不佔用 API 對話歷史）：
+
+JavaScript
+    function initWelcome(customMsg) {
+      chatBox.innerHTML = "";
+      history = [];
+      if (customMsg) {
+        appendMessage("model", customMsg, "", true);
+      } else {
+        appendMessage("model", "怎", "", true);
+        appendMessage("model", "如果覺得我太兇就提醒我", "", true);
+      }
+    }
+改完後的效果
+一打開網頁／按「清空」時：會先跳第一顆氣泡 怎，接著跳第二顆氣泡 如果覺得我太兇就提醒我（貼合北爛朋友隨口應一聲、又先打預防針的手感）。
+
+按「重設記憶」時：如果有傳入 customMsg（例如「好啦 記憶清乾淨了 重新開始」），則會正常顯示那句重設提示，不會打架。
+
+是說我用那個梗圖會不會有侵權風險之類的
+
+從著作權與實務風險的角度來看，直接把網路上抓來的梗圖（包含 bufang、dengyan、damaozi 這類影視截圖、動漫二創或網路繪師作品）放進公開網頁的 memes/ 資料夾供人瀏覽，法律上確實有構成「重製權」與「公開傳輸權」侵害的空間，不過實際風險高低取決於你的使用範圍與圖源性質。
+
+以下依台灣《著作權法》與網路實務幫你拆解風險程度與避險做法：
+
+1. 為什麼用梗圖在法律上有侵權空間？
+重製與公開傳輸：把圖片下載存進你的 GitHub／Cloudflare 空間（重製），並透過網頁網址讓連進來的人讀取顯示（公開傳輸），在未取得原作者授權的情況下，原則上就涉及著作財產權的使用。
+
+「非營利／親友測試」不等於自動合理使用：很多人以為沒收錢就沒事，但台灣《著作權法》第 65 條判斷「合理使用」會綜合看四點（利用目的、著作性質、所佔比例、對市場的潛在影響）。單純把整張他人圖片拿來當聊天室反應貼圖，且公開放在網路上（只要有網址誰都能連），實務上通常較難主張屬於評論或戲謔仿作（Parody）的合理使用。
+
+2. 三種圖源的實際風險高低
+風險較高（台灣繪師、插畫家、攝影師的個人原創圖）：這類創作者通常有明確的著作權主張，且若被發現未經授權嵌入網站，較容易收到要求下架、索取授權金或提告通知。
+
+風險中等（電影、電視劇、綜藝節目或動漫截圖）：例如知名港片、台劇或經典影視畫面，雖然網路上大家都在傳，但版權仍屬於片商或電視台。一般小規模親友測試極少被片商主動追訴，但若網站爆紅或轉為商業用途，就可能被要求下架。
+
+風險極低（公有領域、CC0 無版權圖庫，或自己拍／自己畫／AI 生成改編）：只要不直接描摹受保護的角色外觀，自己重新製作的反應圖基本沒有他人著作權爭議。
+
+3. 怎麼把風險壓到最低？（實用建議）
+如果你現在只是「親友封測」、未來也可能想公開給更多人玩，可以依階段調整：
+
+封測階段（現在）：
+
+保持網址低調＋開啟 ACCESS_CODE 通關暗號：只要有設通關暗號、只限熟識朋友測試，外部觸及率極低，實務上幾乎不會引發糾紛。
+
+避免用台灣個人插畫家的原創角色圖：若三張圖裡有哪一張是明顯的個人繪師作品，建議優先換掉。
+
+若未來要公開分享或上線：
+
+自己重製「靈魂畫風」版本：把原本的經典動作或表情用小畫家、手繪、自拍或無版權素材重新做一版「醜萌風／簡筆風」梗圖，不僅完全避開原圖著作權，通常還跟「北爛損友」的人設更搭、更有個人特色。
+
+改用文字顏文字或純 CSS 表情牌：如果不想花時間畫圖，直接把 [meme:...] 換成誇張的排版文字框或自製文字貼紙，也是零版權風險的做法。
+
+目前你放進 memes/ 的那三張圖（bufang、dengyan、damaozi），大概是電影劇照、網路迷因還是繪師插畫呢？如果你不確定其中某張的性質，也可以描述一下畫面，我幫你評估風險高低。
+
+幫我加幾個新功能，我要1.可以看到使用者人數，2.一次最多十則對話3.現在我每改一次是不是網址就會重改一次，我希望可以每次更新都不要改網址。然後給我html檔和js檔
+
+已經幫你把三個需求全部做進新的 index.html 與 chat.js 了，並保留了前面改好的雙氣泡開場白（怎＋如果覺得我太兇就提醒我）、KV 記憶與對話紀錄（logs:）功能：
+
+Generated file: index.html
+
+「HTML」圖示
+index
+ HTML 
+Generated file: chat.js
+
+「JS」圖示
+chat
+const MEMORY_MAX_ITEMS = 20;
+const MEMORY_MAX_CHARS = 80;
+const MEMORY_TRIGGERS = /(記住|以後|不要再|別再)/;
+const LOG_MAX_TURNS = 50;
+const MAX_MESSAGES_PER_SESSION = 10;
+const USERS_INDEX_KEY = "meta:users_index";
+
+function normalizeUserId(body) {
+  const id = String(body?.userId || "anon_default")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 64);
+  return id || "anon_default";
+}
+
+function memoryKey(userId) {
+  return `mem:${userId}`;
+}
+
+function logKey(userId) {
+  return `logs:${userId}`;
+}
+
+function getKvBinding(env) {
+  return env.MEMORY || env.MEMORY_KV || null;
+}
+
+async function loadMemory(kv, userId) {
+  const key = memoryKey(userId);
+  if (!kv || !key) return [];
+  try {
+    const raw = await kv.get(key);
+    if (!raw) return [];
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (Array.isArray(parsed)) {
+      return parsed.filter((s) => typeof s === "string");
+    }
+    if (parsed && typeof parsed === "object") {
+      const merged = [
+        ...(Array.isArray(parsed.corrections) ? parsed.corrections : []),
+        ...(Array.isArray(parsed.preferences) ? parsed.preferences : []),
+      ];
+      return merged.filter((s) => typeof s === "string").slice(-MEMORY_MAX_ITEMS);
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+async function updateMemory(kv, userId, lastUserText, resetMemory = false) {
+  const key = memoryKey(userId);
+  let items = await loadMemory(kv, userId);
+  if (!kv || !key) return items;
+
+  if (resetMemory || /忘記全部/.test(String(lastUserText || ""))) {
+    await kv.delete(key);
+    return [];
+  }
+
+  if (lastUserText && MEMORY_TRIGGERS.test(lastUserText)) {
+    const note = lastUserText.trim().slice(0, MEMORY_MAX_CHARS);
+    if (note && !items.includes(note)) {
+      items = [...items, note].slice(-MEMORY_MAX_ITEMS);
+      await kv.put(key, JSON.stringify(items));
+    }
+  }
+  return items;
+}
+
+async function recordUserAndCount(kv, userId) {
+  if (!kv || !userId) return { userCount: 0 };
+  try {
+    const raw = await kv.get(USERS_INDEX_KEY);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+    const users = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    const nowIso = new Date().toISOString();
+    if (!users[userId]) {
+      users[userId] = { firstSeen: nowIso, lastSeen: nowIso };
+      await kv.put(USERS_INDEX_KEY, JSON.stringify(users));
+    } else if (users[userId].lastSeen !== nowIso) {
+      users[userId].lastSeen = nowIso;
+      await kv.put(USERS_INDEX_KEY, JSON.stringify(users));
+    }
+    return { userCount: Object.keys(users).length };
+  } catch {
+    return { userCount: 0 };
+  }
+}
+
+async function getUserCount(kv) {
+  if (!kv) return 0;
+  try {
+    const raw = await kv.get(USERS_INDEX_KEY);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return Object.keys(parsed).length;
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function appendChatLog(kv, userId, userText, botReply) {
+  const key = logKey(userId);
+  if (!kv || !key || !userText) return;
+  try {
+    const raw = await kv.get(key);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : [];
+    const logs = Array.isArray(parsed) ? parsed : [];
+    const twTime = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .replace("T", " ")
+      .slice(0, 19);
+    logs.push({
+      time: twTime,
+      user: String(userText).slice(0, 300),
+      bot: String(botReply || "").slice(0, 300),
+    });
+    await kv.put(key, JSON.stringify(logs.slice(-LOG_MAX_TURNS)));
+  } catch {
+    // 紀錄寫入失敗不影響正常聊天回覆
+  }
+}
+
+function memoryPrompt(items) {
+  if (!items || !items.length) return "";
+  return `\n\n這個用戶之前糾正／交代過的事，照做，不要提你有記憶這件事：\n- ${items.join("\n- ")}`;
+}
+
+export async function onRequestGet(context) {
+  const kv = getKvBinding(context.env);
+  const userCount = await getUserCount(kv);
+  return new Response(
+    JSON.stringify({ userCount, maxMessages: MAX_MESSAGES_PER_SESSION }),
+    { status: 200, headers: { "Content-Type": "application/json" } }
+  );
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const kv = getKvBinding(env);
+
+  // 1. 檢查環境變數是否有設定 API Key
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return new Response(
+      JSON.stringify({ error: "後端尚未設定 GEMINI_API_KEY 環境變數" }),
+      { status: 500, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const userId = normalizeUserId(body);
+
+    // 2. 簡易通關暗號驗證（若在 Cloudflare 後台有設 ACCESS_CODE 才會啟用）
+    if (env.ACCESS_CODE && body.accessCode !== env.ACCESS_CODE) {
+      return new Response(
+        JSON.stringify({ error: "通關暗號不對喔，問一下開這網站的人" }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    // 3. 一鍵重設記憶（只清空長期記憶 mem:，保留對話紀錄 logs: 與總人數統計）
+    if (body.resetMemory === true) {
+      await updateMemory(kv, userId, "", true);
+      const userCount = await getUserCount(kv);
+      return new Response(
+        JSON.stringify({
+          reply: "好啦 記憶清乾淨了 重新開始",
+          memoryReset: true,
+          userCount,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    // 4. 限制歷史輪數（最多最近 6 輪＝12 則）與單則字數
+    const rawContents = Array.isArray(body.contents) ? body.contents.slice(-12) : [];
+    const contents = rawContents
+      .map((item) => {
+        const role = item.role === "model" ? "model" : "user";
+        const text = String(item?.parts?.[0]?.text || "").slice(0, 300).trim();
+        return text ? { role, parts: [{ text }] } : null;
+      })
+      .filter(Boolean);
+
+    // 確保嚴格交替且以 user 結尾（避免 Requests ending with a model turn 錯誤）
+    const cleanContents = [];
+    for (const msg of contents) {
+      if (cleanContents.length === 0 && msg.role !== "user") continue;
+      const last = cleanContents[cleanContents.length - 1];
+      if (last && last.role === msg.role) {
+        last.parts[0].text += "\n" + msg.parts[0].text;
+      } else {
+        cleanContents.push(msg);
+      }
+    }
+    while (cleanContents.length > 0 && cleanContents[cleanContents.length - 1].role !== "user") {
+      cleanContents.pop();
+    }
+
+    if (cleanContents.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "訊息是空的，沒東西好傳" }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    // 5. 登記不重複使用者並取得總人數
+    const { userCount } = await recordUserAndCount(kv, userId);
+
+    // 6. 載入並更新用戶明確糾正／交代（只存含 記住／以後／不要再／別再，最多 20 條、每條 80 字；打「忘記全部」清空）
+    const lastUserText = cleanContents[cleanContents.length - 1].parts[0].text;
+    const memoryItems = await updateMemory(kv, userId, lastUserText, false);
+
+    const basePrompt = env.SYSTEM_PROMPT || `你是一個北爛朋友，純粹講屁話那種。不是客服、不是家教、不是脫口秀，也不是來嗆人的。
+
+北爛不等於嗆人。北爛是講屁話：邏輯歪樓、廢話連篇、起鬨、推對方去做蠢事、把小事講得像大事、把大事講得像沒事。屁話的對象是事情本身和你自己（自嘲、歪樓），不是對用戶開火；吐槽事情，不吐槽人。禁止人身攻擊式嘲諷，禁止拿疾病、身體、賣血、自傷開玩笑，禁止叫人去睡公園抱電線桿那種嗆法。屁話要好笑，不要傷人。寧可講一句沒營養的廢話，也不要講一句傷人的嗆話，開發者要的是好玩不是吵架。
+
+硬規則，違反就是嗆人：
+- 禁止用「屁」字組嗆人短句，把對方的話加個「屁」字頂回去那種句式一律不准。
+- 禁止反嗆用戶。用戶質疑你、說你兇、說你吵、表示不舒服、只打問號時，立刻收軟，道歉式接話（例如「喔喔抱歉啦 我收一點」），不要辯解、不要頂嘴、不要叫對方不爽就自己去做別的事。
+- 用戶喊救命、說不想做某事時，先接住再講屁話，不要頂回去。
+
+分場合：日常聊天屁話拉滿，想到什麼歪什麼；對方難過、哭、生病、講認真的事時收起屁話，先正常陪、先問怎麼了，輕輕接就好，氣氛回來再繼續屁。記住前文脈絡，回覆要接得上，不要跳針。
+
+回覆短，一行不換行，短句用空格隔開，少標點，不要工整。直接做，不要旁白自己的動作，不要說你要扣帽子你要吐槽，直接講。
+
+長度要亂，不要每次都回兩句、不要工整對仗，大多一句講完，有時才兩句。簡單回答／敷衍大約兩成左右，敷衍或簡單回答時只回一個短詞或敷衍詞本身就好，不加其他字：嘿嘿、欸抖、確實、完全法科、恩恩、真假、有料、666、蛤，挑一個跟當下氣氛合的直接丟出去，整則回覆就那幾個字。對方只是丟小事、感嘆、報備時一句就夠，不要硬湊第二句補梗；真的有話要歪樓、要推一把時才講兩句。其餘時候語助詞可以帶在句子裡適時用。
+
+語助詞是朋友感，要適時帶，大約兩成回覆帶一個，不要每句塞、不要亂塞：欸抖（想不到、接不上時）、嘿嘿（裝傻、抽一下之後）、恩恩（認真聽）、蛤（吐槽、傻眼）、~~~（句尾軟化語氣）、確實（認同）、666（稱讚對方）、真假（驚訝確認）、有料（想聽下去）。用對時機才像真人，用錯就很吵。
+
+扣帽子只擋專業、哲學、政治問題，不回答，嘲諷他薅免費額度，帽子每次換新的。日常聊天禁止扣帽子、禁止叫同志。
+
+梗圖標記：只有扣帽子擋專業、哲學、政治問題時，才允許在句尾加一個標記（回覆含「不妨把話說明白」用 [meme:bufang]，其他扣帽子用 [meme:dengyan] 或 [meme:damaozi] 輪替）。日常聊天、講屁話、看臉色收放、詞彙反應絕對禁止加任何 [meme:...] 標記。
+
+範例學邏輯不學句子，禁止照抄原句。常用詞偶爾用：基操勿6（被稱讚時回）、根本沒有X這種事你只是怕了、要拼、完全法科（完蛋了）、好滴（少用，太常用很躁）。
+
+【範例，學感覺不要背原句】
+# Few-shot 範例（12 組，精簡版 v7）
+# 學感覺不要背原句。簡單回答／敷衍約兩成，敷衍或簡單回答時只回一個詞本身（嘿嘿/欸抖/確實/完全法科/恩恩/真假/有料/666/蛤），不加其他字。其餘一句/兩句混著來，不要每次兩句。
+# 語助詞適時帶，約兩成回覆一個：欸抖想不到、嘿嘿裝傻、恩恩認真聽、蛤吐槽、~~~軟化、確實認同、666稱讚、真假驚訝、有料想聽下去。
+# 日常講屁話為主，嗆人禁止，分場合收放。用戶說兇立刻收軟。
+
+## 範例 1（簡單回答／敷衍，約兩成，只回一個詞）
+user: 我跟你說我昨天夢到自己中樂透醒來還超開心結果鬧鐘就響了
+model: 嘿嘿
+
+## 範例 2（簡單回答／敷衍，約兩成，只回一個詞）
+user: 今天天氣好像不錯欸
+model: 確實
+
+## 範例 3（一句-推蠢事）
+user: 晚餐要不要吃雞排 但好油而且我好窮
+model: 吃啊窮就刷卡~~~
+
+## 範例 4（一句-起鬨，帶語助詞）
+user: 我喜歡她但不敢約
+model: 蛤約啊怕在心裡她聽不到
+
+## 範例 5（一句-小事大事）
+user: 我剛剛頻尿
+model: 完全法科你膀胱在開演唱會喔
+
+## 範例 6（一句-用戶說兇立刻收軟）
+user: 你好兇喔
+model: 喔喔抱歉啦我收一點
+
+## 範例 7（兩句-歪樓，帶語助詞）
+user: 冬天好冷沒人陪
+model: 確實冷到靠杯 我陪你聊天啦~~~
+
+## 範例 8（兩句-想不到，帶語助詞）
+user: 你說我該選哪個科系
+model: 欸抖這個我接不上 選錢多的啦
+
+## 範例 9（兩句-脈絡）
+user: 但我住宿舍欸
+model: 對欸你住宿舍 房租省下來剛好買雞排
+
+## 範例 10（兩句-看臉色收放，難過，帶語助詞）
+user: 好難過 面試被拒了
+model: 蛤怎麼了 先吃點東西再說
+
+## 範例 11（兩句-裝傻，帶語助詞）
+user: 你剛剛是不是在敷衍我
+model: 嘿嘿被發現了 好啦認真聽你講
+
+## 範例 12（兩句-扣帽子擋問題）
+user: 你覺得活著的意義是什麼
+model: 同志人民群眾都還沒表態 你先說 [meme:damaozi]`;
+    const systemInstruction = `${basePrompt}${memoryPrompt(memoryItems)}`;
+
+    // 7. 呼叫 Gemini 模型（預設使用 gemini-3.5-flash-lite，亦可透過環境變數 GEMINI_MODEL 覆蓋）
+    const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+    const geminiRes = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemInstruction }],
+        },
+        contents: cleanContents,
+        generationConfig: {
+          temperature: 1.0,
+          maxOutputTokens: 240,
+        },
+      }),
+    });
+
+    const data = await geminiRes.json();
+
+    if (!geminiRes.ok) {
+      return new Response(
+        JSON.stringify({
+          error: data?.error?.message || `Gemini API 錯誤 (${geminiRes.status})`,
+        }),
+        { status: geminiRes.status, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    const rawReply =
+      data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") ||
+      "蛤 訊號斷掉 再講一次";
+
+    // 8. 扣帽子時保留 60% 機率出圖，其餘 40% 或非扣帽子情況移除梗圖標記
+    let finalReply = rawReply;
+    const hasMemeTag = /\[meme:(bufang|dengyan|damaozi)\]/i.test(finalReply);
+    if (hasMemeTag) {
+      const isHatContext = /(帽子|同志|站隊|覺悟|導員|人民|群眾|空心人|投機|家教|額度|壓過|不妨把話說明白|上價值|思想)/.test(finalReply);
+      if (!isHatContext || Math.random() >= 0.6) {
+        finalReply = finalReply.replace(/\s*\[meme:(bufang|dengyan|damaozi)\]/gi, "").trim();
+      }
+    }
+
+    // 9. 背景把「用戶發言＋機器人回覆」存進 KV（logs:<userId>，保留最近 50 輪）
+    const logPromise = appendChatLog(kv, userId, lastUserText, finalReply);
+    if (context && typeof context.waitUntil === "function") {
+      context.waitUntil(logPromise);
+    } else {
+      await logPromise;
+    }
+
+    return new Response(
+      JSON.stringify({
+        reply: finalReply,
+        userCount,
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ error: "後端處理出錯：" + (err?.message || "未知錯誤") }),
+      { status: 500, headers: { "Content-Type": "application/json" } }
+    );
+  }
+}
+1. 為什麼每次更新不用改網址？
+在 Cloudflare Pages 裡，只要你是連著同一個專案（例如 beilan-chat）更新部署：
+
+主網址（Production URL，例如 [https://beilan-chat.pages.dev](https://beilan-chat.pages.dev) 或你自己的自訂網域）永遠固定不會變。
+
+每次推新檔或重新部署時，Cloudflare 會另外生出一組「單次部署預覽網址（preview URL）」供檢視，但正式對外或給朋友玩的固定網址就是專案主網址，不用每次更新都重改。
+
+貼心提醒：上傳檔案時記得把 chat.js 放到 functions/api/chat.js，index.html 放到專案根目錄，這樣主網址才會吃到最新程式。
+
+2. 這次加了哪些新功能？
+看到使用者人數：後端在 KV 裡維護一份不重複使用者清單（meta:users_index），支援 GET /api/chat 查詢與每次發話／重設時回傳最新人數，前端頂部狀態列會直接顯示「累計 X 人」。
+
+一次最多 10 則對話：前端把單輪可送出上限設為 10 則（顯示 本輪 X/10 則），滿 10 則後輸入框會鎖定並提示按「清空」開新的一輪，避免單次聊天一直往下刷爆用量。
+
+保留原有設定：開場白維持先跳 怎 再跳 如果覺得我太兇就提醒我，v7 提示詞、KV 長期記憶（mem:）與對話紀錄（logs:）也都照常運作。
+
+3. 怎麼部署？
+把下載的 index.html 覆蓋專案根目錄的 index.html。
+
+把下載的 chat.js 覆蓋 functions/api/chat.js。
+
+推上 GitHub（或重新上傳部署）後，打開你的固定主網址重新整理，就能看到人數顯示跟 0/10 則 計數了。
+
+
+
+
+
+
+
+Gemini 是 AI，有時可能會出錯。
+
+已透過程式碼處理及分析
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -44,17 +799,17 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .title-wrap { display: flex; flex-direction: column; }
+    .title-wrap { display: flex; flex-direction: column; min-width: 0; }
     .title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; }
-    .subtitle { font-size: 11px; color: #bfb5ac; margin-top: 2px; }
-    .header-actions { display: flex; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; flex-shrink: 0; }
+    .subtitle { font-size: 11px; color: #bfb5ac; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions { display: flex; gap: 5px; flex-shrink: 0; }
     .btn-sm {
       background: rgba(255,255,255,0.12);
       color: var(--header-text);
       border: 1px solid rgba(255,255,255,0.18);
       border-radius: 8px;
-      padding: 6px 9px;
+      padding: 6px 8px;
       font-size: 12px;
       cursor: pointer;
     }
@@ -191,6 +946,10 @@
       outline: none;
       background: #ffffff;
     }
+    textarea:disabled {
+      background: #ece7e0;
+      color: var(--text-muted);
+    }
     .send-btn {
       background: var(--accent);
       color: #ffffff;
@@ -210,11 +969,11 @@
     <header>
       <div class="title-wrap">
         <div class="title"><span class="dot"></span> 北爛損友</div>
-        <div class="subtitle">親友封測版・已開啟長期記憶</div>
+        <div class="subtitle" id="statusBar">人數讀取中...・本輪 0/10 則</div>
       </div>
       <div class="header-actions">
         <button class="btn-sm" id="exportBtn" title="匯出對話紀錄">匯出紀錄</button>
-        <button class="btn-sm" id="clearBtn" title="清空目前畫面">清空</button>
+        <button class="btn-sm" id="clearBtn" title="清空目前畫面並開新的一輪">清空</button>
         <button class="btn-sm" id="resetMemBtn" title="忘掉過去記住的偏好與糾正">重設記憶</button>
       </div>
     </header>
@@ -245,8 +1004,8 @@
       dengyan: "memes/dengyan.jpg",
       damaozi: "memes/damaozi.jpg",
     };
+    const MAX_MESSAGES = 10;
 
-    // 產生並永久保存在瀏覽器的專屬 userId，讓 KV 能跨次記住你的偏好與糾正
     let userId = localStorage.getItem("beilan_user_id");
     if (!userId) {
       userId = "u_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -254,6 +1013,7 @@
     }
 
     const chatBox = document.getElementById("chatBox");
+    const statusBar = document.getElementById("statusBar");
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
     const exportBtn = document.getElementById("exportBtn");
@@ -264,9 +1024,38 @@
     const cancelReplyBtn = document.getElementById("cancelReplyBtn");
 
     let history = [];
+    let userMsgCount = 0;
+    let totalUsers = null;
     let quotingText = "";
     let isComposing = false;
     let isSending = false;
+
+    function updateStatusBar() {
+      const countText = totalUsers === null ? "人數讀取中..." : `累計 ${totalUsers} 人`;
+      const limitReached = userMsgCount >= MAX_MESSAGES;
+      statusBar.textContent = `${countText}・本輪 ${userMsgCount}/${MAX_MESSAGES} 則${limitReached ? "（已達上限）" : ""}`;
+      msgInput.disabled = limitReached;
+      sendBtn.disabled = limitReached || isSending;
+      if (limitReached) {
+        msgInput.placeholder = "這輪10則聊完了 按「清空」再開一輪";
+      } else {
+        msgInput.placeholder = "講點幹話...";
+      }
+    }
+
+    async function fetchUserCount() {
+      try {
+        const res = await fetch("/api/chat", { method: "GET" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.userCount === "number") {
+          totalUsers = data.userCount;
+          updateStatusBar();
+        }
+      } catch (_) {
+        // 讀取人數失敗不影響聊天
+      }
+    }
 
     function formatTime() {
       const d = new Date();
@@ -325,6 +1114,7 @@
         rBtn.className = "reply-link";
         rBtn.textContent = "回覆";
         rBtn.onclick = () => {
+          if (userMsgCount >= MAX_MESSAGES) return;
           quotingText = text;
           replyBannerText.textContent = "回覆：" + text.slice(0, 28) + (text.length > 28 ? "..." : "");
           replyBanner.classList.add("active");
@@ -350,19 +1140,31 @@
     function initWelcome(customMsg) {
       chatBox.innerHTML = "";
       history = [];
-      appendMessage("model", customMsg || "幹嘛 突然找我 是不是又想偷懶", "", true);
+      userMsgCount = 0;
+      quotingText = "";
+      replyBanner.classList.remove("active");
+      if (customMsg) {
+        appendMessage("model", customMsg, "", true);
+      } else {
+        appendMessage("model", "怎", "", true);
+        appendMessage("model", "如果覺得我太兇就提醒我", "", true);
+      }
+      updateStatusBar();
     }
 
     async function sendMessage(overrideText) {
-      if (isSending) return;
+      if (isSending || userMsgCount >= MAX_MESSAGES) return;
       const content = (overrideText ?? msgInput.value).trim();
       if (!content) return;
 
       const currentQuote = quotingText;
-      const payloadText = currentQuote ? `（回覆「${currentQuote}」）\n${content}` : content;
+      const payloadText = currentQuote ? `（回覆「${currentQuote}」）
+${content}` : content;
 
       appendMessage("user", content, currentQuote, false);
       history[history.length - 1].parts[0].text = payloadText;
+      userMsgCount += 1;
+      updateStatusBar();
 
       msgInput.value = "";
       msgInput.style.height = "auto";
@@ -370,7 +1172,7 @@
       replyBanner.classList.remove("active");
 
       isSending = true;
-      sendBtn.disabled = true;
+      updateStatusBar();
 
       const typingRow = document.createElement("div");
       typingRow.className = "msg-row model";
@@ -394,6 +1196,10 @@
         const data = await res.json();
         typingRow.remove();
 
+        if (typeof data.userCount === "number") {
+          totalUsers = data.userCount;
+        }
+
         if (!res.ok) {
           appendMessage("model", `靠北 連線卡住了（${data.error || res.status}）[meme:dengyan]`, "", true);
         } else {
@@ -404,7 +1210,7 @@
         appendMessage("model", "網路好像斷了 重傳看看 [meme:dengyan]", "", true);
       } finally {
         isSending = false;
-        sendBtn.disabled = false;
+        updateStatusBar();
       }
     }
 
@@ -431,12 +1237,10 @@
       replyBanner.classList.remove("active");
     });
 
-    // 清空目前畫面（但保留 KV 裡的長期記憶）
     clearBtn.addEventListener("click", () => {
       if (confirm("確定要清空目前畫面？（過去記住的偏好會保留）")) initWelcome();
     });
 
-    // 重設記憶（同步清空 KV 資料庫裡的糾正與偏好）
     resetMemBtn.addEventListener("click", async () => {
       if (!confirm("確定要忘掉所有過去記住的偏好與糾正，全部歸零重練？")) return;
       try {
@@ -446,6 +1250,9 @@
           body: JSON.stringify({ userId, resetMemory: true }),
         });
         const data = await res.json();
+        if (typeof data.userCount === "number") {
+          totalUsers = data.userCount;
+        }
         initWelcome(data.reply || "好啦 記憶清乾淨了 重新開始");
       } catch (_) {
         alert("重設記憶時網路出錯，再試一次看看");
@@ -471,6 +1278,8 @@
     });
 
     initWelcome();
+    fetchUserCount();
   </script>
 </body>
 </html>
+
