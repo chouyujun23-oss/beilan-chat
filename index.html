@@ -108,11 +108,11 @@
     }
 
     .meme-bubble {
-      margin-top: 5px;
+      margin-top: 2px;
       padding: 5px;
       background: #ffffff;
       border-radius: 14px;
-      max-width: 230px;
+      max-width: 250px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.1);
       overflow: hidden;
     }
@@ -232,7 +232,7 @@
     <div class="quick-bar">
       <button class="chip" data-text="好不想讀書喔 救命">不想讀書</button>
       <button class="chip" data-text="幫我算一下微積分跟綜所稅">問專業題</button>
-      <button class="chip" data-text="你覺得這件事誰的錯">甩鍋測試</button>
+      <button class="chip" data-text="你很欠揍欸">罵他測抽圖</button>
       <button class="chip" data-text="中午吃什麼好煩">吃啥糾結</button>
     </div>
 
@@ -252,6 +252,7 @@
       bufang: "memes/bufang.jpg",
       dengyan: "memes/dengyan.jpg",
       damaozi: "memes/damaozi.jpg",
+      sigma: "memes/sigma.webp",
     };
     const MAX_MESSAGES = 10;
 
@@ -314,7 +315,7 @@
 
     function parseReply(raw) {
       let memeKey = null;
-      const cleaned = raw.replace(/\[meme:(bufang|dengyan|damaozi)\]/gi, (_, tag) => {
+      const cleaned = String(raw || "").replace(/\[meme:(bufang|dengyan|damaozi|sigma)\]/gi, (_, tag) => {
         memeKey = tag.toLowerCase();
         return "";
       }).trim();
@@ -359,14 +360,15 @@
       timeSpan.textContent = formatTime();
       meta.appendChild(timeSpan);
 
-      if (text) {
+      const historyRefText = text || (memeKey ? `[meme:${memeKey}]` : "");
+      if (historyRefText) {
         const rBtn = document.createElement("button");
         rBtn.className = "reply-link";
         rBtn.textContent = "回覆";
         rBtn.onclick = () => {
           if (userMsgCount >= MAX_MESSAGES) return;
-          quotingText = text;
-          replyBannerText.textContent = "回覆：" + text.slice(0, 28) + (text.length > 28 ? "..." : "");
+          quotingText = historyRefText;
+          replyBannerText.textContent = "回覆：" + historyRefText.slice(0, 28) + (historyRefText.length > 28 ? "..." : "");
           replyBanner.classList.add("active");
           msgInput.focus();
         };
@@ -396,8 +398,8 @@
       if (customMsg) {
         appendMessage("model", customMsg, "", true);
       } else {
-        appendMessage("model", "幹嘛 突然找我 是不是又想偷懶", "", true);
-        appendMessage("model", "如果覺得我太兇就提醒我", "", true);
+        appendMessage("model", "找我幹嘛", "", true);
+        appendMessage("model", "要是太兇你受不了可以罵我", "", true);
       }
       updateStatusBar();
     }
@@ -408,8 +410,7 @@
       if (!content) return;
 
       const currentQuote = quotingText;
-      const payloadText = currentQuote ? `（回覆「${currentQuote}」）
-${content}` : content;
+      const payloadText = currentQuote ? `（回覆「${currentQuote}」）\n${content}` : content;
 
       appendMessage("user", content, currentQuote, false);
       history[history.length - 1].parts[0].text = payloadText;
@@ -454,6 +455,10 @@ ${content}` : content;
           appendMessage("model", `靠北 連線卡住了（${data.error || res.status}）[meme:dengyan]`, "", true);
         } else {
           appendMessage("model", data.reply, "", false);
+          // 若抽中 [meme:sigma]，緊接著另傳一則廣告句（先圖、後廣告句，分開兩則）
+          if (data.followUpReply) {
+            appendMessage("model", data.followUpReply, "", false);
+          }
         }
       } catch (err) {
         typingRow.remove();
@@ -518,7 +523,6 @@ ${content}` : content;
       shotBtn.disabled = true;
       shotBtn.textContent = "截圖中";
 
-      // 暫時複製一個展開完整高度的對話容器，連超出捲動範圍的長對話與梗圖都能完整截進去
       const cloneWrap = document.createElement("div");
       cloneWrap.style.position = "fixed";
       cloneWrap.style.left = "-9999px";
