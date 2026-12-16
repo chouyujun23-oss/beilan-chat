@@ -272,7 +272,7 @@
     <header>
       <div class="title-wrap">
         <div class="title"><span class="dot"></span> 北爛損友</div>
-        <div class="subtitle" id="statusBar">人數讀取中...・本輪 0/10 則</div>
+        <div class="subtitle" id="statusBar">本輪 0/10 則</div>
       </div>
       <div class="header-actions">
         <button class="btn-sm" id="shotBtn" title="將完整對話截圖存成圖片">截圖</button>
@@ -337,9 +337,8 @@
     let isSending = false;
 
     function updateStatusBar() {
-      const countText = totalUsers === null ? "人數讀取中..." : `累計 ${totalUsers} 人`;
       const limitReached = userMsgCount >= MAX_MESSAGES;
-      statusBar.textContent = `${countText}・本輪 ${userMsgCount}/${MAX_MESSAGES} 則${limitReached ? "（已達上限）" : ""}`;
+      statusBar.textContent = `本輪 ${userMsgCount}/${MAX_MESSAGES} 則${limitReached ? "（已達上限）" : ""}`;
       msgInput.disabled = limitReached;
       sendBtn.disabled = limitReached || isSending;
       if (limitReached) {
