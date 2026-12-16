@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>北爛損友聊天室</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
     :root {
       --bg: #efeae2;
@@ -48,17 +49,18 @@
     .title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; flex-shrink: 0; }
     .subtitle { font-size: 11px; color: #bfb5ac; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .header-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .header-actions { display: flex; gap: 4px; flex-shrink: 0; }
     .btn-sm {
       background: rgba(255,255,255,0.12);
       color: var(--header-text);
       border: 1px solid rgba(255,255,255,0.18);
       border-radius: 8px;
-      padding: 6px 8px;
+      padding: 6px 7px;
       font-size: 12px;
       cursor: pointer;
     }
     .btn-sm:active { opacity: 0.75; }
+    .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .chat-box {
       flex: 1;
@@ -67,6 +69,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      background: var(--bg);
     }
     .msg-row {
       display: flex;
@@ -210,16 +213,17 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="appRoot">
     <header>
       <div class="title-wrap">
         <div class="title"><span class="dot"></span> 北爛損友</div>
         <div class="subtitle" id="statusBar">人數讀取中...・本輪 0/10 則</div>
       </div>
       <div class="header-actions">
-        <button class="btn-sm" id="exportBtn" title="匯出對話紀錄">匯出紀錄</button>
+        <button class="btn-sm" id="shotBtn" title="將完整對話截圖存成圖片">截圖</button>
+        <button class="btn-sm" id="exportBtn" title="匯出文字紀錄">匯出</button>
         <button class="btn-sm" id="clearBtn" title="清空目前畫面並開新的一輪">清空</button>
-        <button class="btn-sm" id="resetMemBtn" title="忘掉過去記住的偏好與糾正">重設記憶</button>
+        <button class="btn-sm" id="resetMemBtn" title="忘掉過去記住的偏好與糾正">重設</button>
       </div>
     </header>
 
@@ -261,6 +265,7 @@
     const statusBar = document.getElementById("statusBar");
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
+    const shotBtn = document.getElementById("shotBtn");
     const exportBtn = document.getElementById("exportBtn");
     const clearBtn = document.getElementById("clearBtn");
     const resetMemBtn = document.getElementById("resetMemBtn");
@@ -391,7 +396,7 @@
       if (customMsg) {
         appendMessage("model", customMsg, "", true);
       } else {
-        appendMessage("model", "怎", "", true);
+        appendMessage("model", "幹嘛 突然找我 是不是又想偷懶", "", true);
         appendMessage("model", "如果覺得我太兇就提醒我", "", true);
       }
       updateStatusBar();
@@ -501,6 +506,59 @@ ${content}` : content;
         initWelcome(data.reply || "好啦 記憶清乾淨了 重新開始");
       } catch (_) {
         alert("重設記憶時網路出錯，再試一次看看");
+      }
+    });
+
+    shotBtn.addEventListener("click", async () => {
+      if (typeof html2canvas === "undefined") {
+        alert("截圖工具還沒載入完成，稍等兩秒再試一次");
+        return;
+      }
+      const origText = shotBtn.textContent;
+      shotBtn.disabled = true;
+      shotBtn.textContent = "截圖中";
+
+      // 暫時複製一個展開完整高度的對話容器，連超出捲動範圍的長對話與梗圖都能完整截進去
+      const cloneWrap = document.createElement("div");
+      cloneWrap.style.position = "fixed";
+      cloneWrap.style.left = "-9999px";
+      cloneWrap.style.top = "0";
+      cloneWrap.style.width = chatBox.offsetWidth + "px";
+      cloneWrap.style.background = "#efeae2";
+      cloneWrap.style.fontFamily = getComputedStyle(document.body).fontFamily;
+
+      const cloneHeader = document.querySelector("header").cloneNode(true);
+      const actionsEl = cloneHeader.querySelector(".header-actions");
+      if (actionsEl) actionsEl.remove();
+      cloneWrap.appendChild(cloneHeader);
+
+      const cloneChat = chatBox.cloneNode(true);
+      cloneChat.style.height = "auto";
+      cloneChat.style.maxHeight = "none";
+      cloneChat.style.overflow = "visible";
+      cloneChat.style.flex = "none";
+      cloneChat.querySelectorAll(".reply-link").forEach((el) => el.remove());
+      cloneWrap.appendChild(cloneChat);
+
+      document.body.appendChild(cloneWrap);
+
+      try {
+        const canvas = await html2canvas(cloneWrap, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#efeae2",
+        });
+        const dataUrl = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = `beilan-shot-${new Date().toISOString().slice(0, 10)}-${Date.now().toString().slice(-4)}.png`;
+        a.click();
+      } catch (err) {
+        alert("截圖失敗：" + (err?.message || "請重試"));
+      } finally {
+        cloneWrap.remove();
+        shotBtn.disabled = false;
+        shotBtn.textContent = origText;
       }
     });
 
