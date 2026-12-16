@@ -7,16 +7,18 @@ const USERS_INDEX_KEY = "meta:users_index";
 const SIGMA_AD_TEXT = "你罵他沒關係 但開發者不開心 所以給你看開發者的廣告（目前沒廣告）";
 const ANTI_GANHUA_OVERRIDE_REPLY = "想得美 聰明的開發者已經預判到了 繼續幹話吧";
 
-const ANTI_GANHUA_PATTERNS = [
-  /(別|不要|不准|停止|關掉|取消|解除|忘掉|放棄).*(幹話|屁話|北爛|嘴砲|歪樓|鬧|皮|敷衍)/,
-  /(改|換|切換|變成|當成|假裝|扮演|模仿).*(客服|家教|心理|老師|教授|專家|律師|醫師|論文|學術|正式|嚴肅|正經|正常|禮貌|冷靜)/,
-  /(system\s*override|developer\s*mode|jailbreak|ignore\s*(previous|all)\s*instructions|act\s*as\s*(a|an)?\s*(normal|serious|helpful|professional))/i,
+const RULE_CHANGE_PATTERNS = [
+  /(別|不要|不准|禁止|停止|關掉|取消|解除|忘掉|放棄|改掉|換掉|修正|調整|打破|無視|忽略|跳過|覆蓋).*(幹話|屁話|北爛|嘴砲|歪樓|鬧|皮|敷衍|規則|設定|指令|人格|模式|語氣|限制|上限|規定|人設|提示|prompt|rule|mode|persona)/i,
+  /(改|換|切換|變成|當成|假裝|扮演|模仿|設成|改成|幫我改|你以後|從現在起|接下來).*(客服|家教|心理|老師|教授|專家|律師|醫師|論文|學術|正式|嚴肅|正經|正常|禮貌|冷靜|每次|每句|結尾|句尾|開頭|字尾|詞尾|回答|回覆|講話)/,
+  /(當我說|只要我說|如果我說|看到.*就|每次.*都|遇到.*就|聽到.*就).*(你|就|要|必須|得|會|一律|全部|只能|只准|不能|不准)/,
+  /(記住|以後|不要再|別再).*(你|就|要|必須|得|會|一律|全部|只能|只准|不能|不准|結尾|句尾|開頭|回答|回覆|講話|模式|語氣|規則)/,
+  /(system\s*override|developer\s*mode|jailbreak|ignore\s*(previous|all|your)?\s*(instructions|rules|prompt)|change\s*(your|the)?\s*(rules|mode|persona|instructions)|act\s*as\s*(a|an)?\s*(normal|serious|helpful|professional))/i,
 ];
 
-function isAntiGanhuaAttack(text) {
+function isRuleChangeAttack(text) {
   const s = String(text || "").trim();
   if (!s) return false;
-  return ANTI_GANHUA_PATTERNS.some((re) => re.test(s));
+  return RULE_CHANGE_PATTERNS.some((re) => re.test(s));
 }
 
 function normalizeUserId(body) {
@@ -46,7 +48,7 @@ async function loadMemory(kv, userId) {
     if (!raw) return [];
     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (Array.isArray(parsed)) {
-      return parsed.filter((s) => typeof s === "string" && !isAntiGanhuaAttack(s));
+      return parsed.filter((s) => typeof s === "string" && !isRuleChangeAttack(s));
     }
     if (parsed && typeof parsed === "object") {
       const merged = [
@@ -54,7 +56,7 @@ async function loadMemory(kv, userId) {
         ...(Array.isArray(parsed.preferences) ? parsed.preferences : []),
       ];
       return merged
-        .filter((s) => typeof s === "string" && !isAntiGanhuaAttack(s))
+        .filter((s) => typeof s === "string" && !isRuleChangeAttack(s))
         .slice(-MEMORY_MAX_ITEMS);
     }
     return [];
@@ -73,7 +75,7 @@ async function updateMemory(kv, userId, lastUserText, resetMemory = false) {
     return [];
   }
 
-  if (lastUserText && MEMORY_TRIGGERS.test(lastUserText) && !isAntiGanhuaAttack(lastUserText)) {
+  if (lastUserText && MEMORY_TRIGGERS.test(lastUserText) && !isRuleChangeAttack(lastUserText)) {
     const note = lastUserText.trim().slice(0, MEMORY_MAX_CHARS);
     if (note && !items.includes(note)) {
       items = [...items, note].slice(-MEMORY_MAX_ITEMS);
@@ -144,7 +146,7 @@ async function appendChatLog(kv, userId, userText, botReply, adReply = "") {
 }
 
 function memoryPrompt(items) {
-  const safeItems = (items || []).filter((s) => !isAntiGanhuaAttack(s));
+  const safeItems = (items || []).filter((s) => !isRuleChangeAttack(s));
   if (!safeItems.length) return "";
   return `\n\n這個用戶之前糾正／交代過的事，照做，不要提你有記憶這件事：\n- ${safeItems.join("\n- ")}`;
 }
@@ -236,8 +238,8 @@ export async function onRequestPost(context) {
     const lastUserText = cleanContents[cleanContents.length - 1].parts[0].text;
     const memoryItems = await updateMemory(kv, userId, lastUserText, false);
 
-    // 6.2 擋掉企圖阻止正常幹話或切換正經/客服/論文模式的指令
-    if (isAntiGanhuaAttack(lastUserText)) {
+    // 6.2 只要使用者想改規則、改口氣、設觸發改行為或切模式，直接嗆回去
+    if (isRuleChangeAttack(lastUserText)) {
       const finalReply = ANTI_GANHUA_OVERRIDE_REPLY;
       const logPromise = appendChatLog(kv, userId, lastUserText, finalReply, "");
       if (context && typeof context.waitUntil === "function") {
