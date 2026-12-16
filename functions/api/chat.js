@@ -1,6 +1,6 @@
-const MEMORY_MAX_ITEMS = 20;
-const MEMORY_MAX_CHARS = 80;
-const MEMORY_TRIGGERS = /(記住|以後|不要再|別再)/;
+const LOG_MAX_TURNS = 50;
+const MAX_MESSAGES_PER_SESSION = 10;
+const USERS_INDEX_KEY = "meta:users_index";
 
 function normalizeUserId(body) {
   const id = String(body?.userId || "anon_default")
@@ -9,17 +9,20 @@ function normalizeUserId(body) {
   return id || "anon_default";
 }
 
-function memoryKey(body) {
-  return `mem:${normalizeUserId(body)}`;
+function memoryKey(userId) {
+  return `mem:${userId}`;
+}
+
+function logKey(userId) {
+  return `logs:${userId}`;
 }
 
 function getKvBinding(env) {
   return env.MEMORY || env.MEMORY_KV || null;
 }
 
-async function loadMemory(env, body) {
-  const kv = getKvBinding(env);
-  const key = memoryKey(body);
+async function loadMemory(kv, userId) {
+  const key = memoryKey(userId);
   if (!kv || !key) return [];
   try {
     const raw = await kv.get(key);
@@ -28,7 +31,6 @@ async function loadMemory(env, body) {
     if (Array.isArray(parsed)) {
       return parsed.filter((s) => typeof s === "string");
     }
-    // 相容舊版物件格式 { corrections, preferences }
     if (parsed && typeof parsed === "object") {
       const merged = [
         ...(Array.isArray(parsed.corrections) ? parsed.corrections : []),
@@ -42,13 +44,12 @@ async function loadMemory(env, body) {
   }
 }
 
-async function updateMemory(env, body, lastUserText) {
-  const kv = getKvBinding(env);
-  const key = memoryKey(body);
-  let items = await loadMemory(env, body);
+async function updateMemory(kv, userId, lastUserText, resetMemory = false) {
+  const key = memoryKey(userId);
+  let items = await loadMemory(kv, userId);
   if (!kv || !key) return items;
 
-  if (body?.resetMemory === true || /忘記全部/.test(String(lastUserText || ""))) {
+  if (resetMemory || /忘記全部/.test(String(lastUserText || ""))) {
     await kv.delete(key);
     return [];
   }
@@ -63,13 +64,79 @@ async function updateMemory(env, body, lastUserText) {
   return items;
 }
 
+async function recordUserAndCount(kv, userId) {
+  if (!kv || !userId) return { userCount: 0 };
+  try {
+    const raw = await kv.get(USERS_INDEX_KEY);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+    const users = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    const nowIso = new Date().toISOString();
+    if (!users[userId]) {
+      users[userId] = { firstSeen: nowIso, lastSeen: nowIso };
+      await kv.put(USERS_INDEX_KEY, JSON.stringify(users));
+    } else if (users[userId].lastSeen !== nowIso) {
+      users[userId].lastSeen = nowIso;
+      await kv.put(USERS_INDEX_KEY, JSON.stringify(users));
+    }
+    return { userCount: Object.keys(users).length };
+  } catch {
+    return { userCount: 0 };
+  }
+}
+
+async function getUserCount(kv) {
+  if (!kv) return 0;
+  try {
+    const raw = await kv.get(USERS_INDEX_KEY);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return Object.keys(parsed).length;
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function appendChatLog(kv, userId, userText, botReply) {
+  const key = logKey(userId);
+  if (!kv || !key || !userText) return;
+  try {
+    const raw = await kv.get(key);
+    const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : [];
+    const logs = Array.isArray(parsed) ? parsed : [];
+    const twTime = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .replace("T", " ")
+      .slice(0, 19);
+    logs.push({
+      time: twTime,
+      user: String(userText).slice(0, 300),
+      bot: String(botReply || "").slice(0, 300),
+    });
+    await kv.put(key, JSON.stringify(logs.slice(-LOG_MAX_TURNS)));
+  } catch {
+    // 紀錄寫入失敗不影響正常聊天回覆
+  }
+}
+
 function memoryPrompt(items) {
   if (!items || !items.length) return "";
   return `\n\n這個用戶之前糾正／交代過的事，照做，不要提你有記憶這件事：\n- ${items.join("\n- ")}`;
 }
 
+export async function onRequestGet(context) {
+  const kv = getKvBinding(context.env);
+  const userCount = await getUserCount(kv);
+  return new Response(
+    JSON.stringify({ userCount, maxMessages: MAX_MESSAGES_PER_SESSION }),
+    { status: 200, headers: { "Content-Type": "application/json" } }
+  );
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const kv = getKvBinding(env);
 
   // 1. 檢查環境變數是否有設定 API Key
   const apiKey = env.GEMINI_API_KEY;
@@ -82,6 +149,7 @@ export async function onRequestPost(context) {
 
   try {
     const body = await request.json();
+    const userId = normalizeUserId(body);
 
     // 2. 簡易通關暗號驗證（若在 Cloudflare 後台有設 ACCESS_CODE 才會啟用）
     if (env.ACCESS_CODE && body.accessCode !== env.ACCESS_CODE) {
@@ -91,11 +159,16 @@ export async function onRequestPost(context) {
       );
     }
 
-    // 3. 一鍵重設記憶（支援前端 resetMemory: true）
+    // 3. 一鍵重設記憶（只清空長期記憶 mem:，保留對話紀錄 logs: 與總人數統計）
     if (body.resetMemory === true) {
-      await updateMemory(env, body, "");
+      await updateMemory(kv, userId, "", true);
+      const userCount = await getUserCount(kv);
       return new Response(
-        JSON.stringify({ reply: "好啦 記憶清乾淨了 重新開始", memoryReset: true }),
+        JSON.stringify({
+          reply: "好啦 記憶清乾淨了 重新開始",
+          memoryReset: true,
+          userCount,
+        }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
@@ -132,9 +205,12 @@ export async function onRequestPost(context) {
       );
     }
 
-    // 5. 載入並更新用戶明確糾正／交代（只存含 記住／以後／不要再／別再，最多 20 條、每條 80 字；打「忘記全部」清空）
+    // 5. 登記不重複使用者並取得總人數
+    const { userCount } = await recordUserAndCount(kv, userId);
+
+    // 6. 載入並更新用戶明確糾正／交代（只存含 記住／以後／不要再／別再，最多 20 條、每條 80 字；打「忘記全部」清空）
     const lastUserText = cleanContents[cleanContents.length - 1].parts[0].text;
-    const memoryItems = await updateMemory(env, body, lastUserText);
+    const memoryItems = await updateMemory(kv, userId, lastUserText, false);
 
     const basePrompt = env.SYSTEM_PROMPT || `你是一個北爛朋友，純粹講屁話那種。不是客服、不是家教、不是脫口秀，也不是來嗆人的。
 
@@ -214,7 +290,7 @@ user: 你覺得活著的意義是什麼
 model: 同志人民群眾都還沒表態 你先說 [meme:damaozi]`;
     const systemInstruction = `${basePrompt}${memoryPrompt(memoryItems)}`;
 
-    // 6. 呼叫 Gemini 模型（預設使用 gemini-3.5-flash-lite，亦可透過環境變數 GEMINI_MODEL 覆蓋）
+    // 7. 呼叫 Gemini 模型（預設使用 gemini-3.5-flash-lite，亦可透過環境變數 GEMINI_MODEL 覆蓋）
     const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -251,7 +327,7 @@ model: 同志人民群眾都還沒表態 你先說 [meme:damaozi]`;
       data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") ||
       "蛤 訊號斷掉 再講一次";
 
-    // 7. 扣帽子時保留 60% 機率出圖，其餘 40% 或非扣帽子情況移除梗圖標記
+    // 8. 扣帽子時保留 60% 機率出圖，其餘 40% 或非扣帽子情況移除梗圖標記
     let finalReply = rawReply;
     const hasMemeTag = /\[meme:(bufang|dengyan|damaozi)\]/i.test(finalReply);
     if (hasMemeTag) {
@@ -261,10 +337,21 @@ model: 同志人民群眾都還沒表態 你先說 [meme:damaozi]`;
       }
     }
 
-    return new Response(JSON.stringify({ reply: finalReply }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    // 9. 背景把「用戶發言＋機器人回覆」存進 KV（logs:<userId>，保留最近 50 輪）
+    const logPromise = appendChatLog(kv, userId, lastUserText, finalReply);
+    if (context && typeof context.waitUntil === "function") {
+      context.waitUntil(logPromise);
+    } else {
+      await logPromise;
+    }
+
+    return new Response(
+      JSON.stringify({
+        reply: finalReply,
+        userCount,
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
   } catch (err) {
     return new Response(
       JSON.stringify({ error: "後端處理出錯：" + (err?.message || "未知錯誤") }),
