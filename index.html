@@ -221,7 +221,7 @@
       padding: 16px;
       z-index: 9999;
     }
-    .disclaimer-overlay.hidden { display: none; }
+    .disclaimer-overlay.hidden { display: none !important; }
     .disclaimer-card {
       width: 100%;
       max-width: 380px;
@@ -263,7 +263,7 @@
     <div class="disclaimer-card">
       <div class="disclaimer-title" id="disclaimerTitle">免責聲明</div>
       <p class="disclaimer-text">本聊天室內容由 AI 生成，僅供娛樂與幹話交流，AI 不為任何內容的正確性、完整性或後果負責。</p>
-      <button class="disclaimer-btn" id="agreeDisclaimerBtn" type="button">同意</button>
+      <button class="disclaimer-btn" id="agreeDisclaimerBtn" type="button" onclick="window.acceptDisclaimer && window.acceptDisclaimer()">同意</button>
     </div>
   </div>
 
@@ -614,9 +614,7 @@ ${content}` : content;
         const who = m.role === "user" ? "User" : "Bot";
         return `[${m.time}] ${who}: ${m.parts[0].text}`;
       });
-      const blob = new Blob([lines.join("
-
-")], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([lines.join("\n\n")], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -638,14 +636,26 @@ ${content}` : content;
       }
     }
 
-    if (agreeDisclaimerBtn) {
-      agreeDisclaimerBtn.addEventListener("click", () => {
+    function acceptDisclaimer() {
+      try {
         localStorage.setItem(DISCLAIMER_KEY, "1");
+      } catch (_) {}
+      if (disclaimerModal) {
         disclaimerModal.classList.add("hidden");
-        if (userMsgCount < MAX_MESSAGES) {
-          msgInput.focus();
-        }
-      });
+        disclaimerModal.style.display = "none";
+      }
+      if (typeof userMsgCount === "number" && userMsgCount < MAX_MESSAGES && msgInput) {
+        msgInput.focus();
+      }
+    }
+    window.acceptDisclaimer = acceptDisclaimer;
+
+    if (agreeDisclaimerBtn) {
+      agreeDisclaimerBtn.addEventListener("click", acceptDisclaimer);
+      agreeDisclaimerBtn.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        acceptDisclaimer();
+      }, { passive: false });
     }
 
     syncDisclaimerModal();
