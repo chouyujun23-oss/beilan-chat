@@ -256,7 +256,6 @@
       cursor: pointer;
     }
     .disclaimer-btn:active { opacity: 0.8; }
-
   </style>
 </head>
 <body>
@@ -331,7 +330,6 @@
 
     let history = [];
     let userMsgCount = 0;
-    let totalUsers = null;
     let quotingText = "";
     let isComposing = false;
     let isSending = false;
@@ -345,20 +343,6 @@
         msgInput.placeholder = "這輪10則聊完了 按「清空」再開一輪";
       } else {
         msgInput.placeholder = "講點幹話...";
-      }
-    }
-
-    async function fetchUserCount() {
-      try {
-        const res = await fetch("/api/chat", { method: "GET" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (typeof data.userCount === "number") {
-          totalUsers = data.userCount;
-          updateStatusBar();
-        }
-      } catch (_) {
-        // 讀取人數失敗不影響聊天
       }
     }
 
@@ -464,7 +448,8 @@
       if (!content) return;
 
       const currentQuote = quotingText;
-      const payloadText = currentQuote ? `（回覆「${currentQuote}」）\n${content}` : content;
+      const payloadText = currentQuote ? `（回覆「${currentQuote}」）
+${content}` : content;
 
       appendMessage("user", content, currentQuote, false);
       history[history.length - 1].parts[0].text = payloadText;
@@ -501,16 +486,20 @@
         const data = await res.json();
         typingRow.remove();
 
-        if (typeof data.userCount === "number") {
-          totalUsers = data.userCount;
-        }
-
         if (!res.ok) {
           appendMessage("model", `靠北 連線卡住了（${data.error || res.status}）[meme:dengyan]`, "", true);
         } else {
           appendMessage("model", data.reply, "", false);
           if (data.followUpReply) {
             appendMessage("model", data.followUpReply, "", false);
+          }
+          if (userMsgCount >= MAX_MESSAGES) {
+            appendMessage(
+              "model",
+              "謝謝你陪他聊天 開發者為了表達謝意給你看一則開發者精心設計的廣告[開發者沒空發明其他產品，所以暫時沒有廣告]",
+              "",
+              true
+            );
           }
         }
       } catch (err) {
@@ -558,9 +547,6 @@
           body: JSON.stringify({ userId, resetMemory: true }),
         });
         const data = await res.json();
-        if (typeof data.userCount === "number") {
-          totalUsers = data.userCount;
-        }
         initWelcome(data.reply || "好啦 記憶清乾淨了 重新開始");
       } catch (_) {
         alert("重設記憶時網路出錯，再試一次看看");
@@ -628,7 +614,9 @@
         const who = m.role === "user" ? "User" : "Bot";
         return `[${m.time}] ${who}: ${m.parts[0].text}`;
       });
-      const blob = new Blob([lines.join("\n\n")], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([lines.join("
+
+")], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -662,7 +650,6 @@
 
     syncDisclaimerModal();
     initWelcome();
-    fetchUserCount();
   </script>
 </body>
 </html>
