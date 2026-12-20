@@ -357,6 +357,8 @@ export async function onRequestPost(context) {
       isNewUser,
       turnCount,
       reachedTen: turnCount >= MAX_MESSAGES_PER_SESSION,
+      userText: lastUserText.slice(0, 300),
+      botReply: reply.slice(0, 300),
     });
 
     return new Response(
